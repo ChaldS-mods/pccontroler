@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>PCRemote</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1620">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<style>
+:root{
+  --bg:#0b1620; --panel:#122231; --panel2:#17304a; --line:#1f3a4f;
+  --text:#e7f1f6; --muted:#7d97a8; --acc:#4cc9f0; --danger:#ff5d73; --ok:#7cf2a7;
+  --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.4 "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;cursor:pointer}
+.hidden{display:none!important}
+
+/* ── вход ── */
+#login{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:calc(24px + var(--top)) 28px calc(24px + var(--bot));
+  background:radial-gradient(120% 70% at 50% 0%,#14324a 0%,var(--bg) 60%)}
+.radar{position:relative;width:132px;height:132px;margin-bottom:28px}
+.radar i{position:absolute;inset:0;border:2px solid var(--acc);border-radius:50%;opacity:0;animation:ping 3s ease-out infinite}
+.radar i:nth-child(2){animation-delay:1s}.radar i:nth-child(3){animation-delay:2s}
+.radar b{position:absolute;inset:50px;border-radius:50%;background:var(--acc);box-shadow:0 0 28px var(--acc)}
+@keyframes ping{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+@media (prefers-reduced-motion:reduce){.radar i{animation:none;opacity:.35}.radar i:nth-child(2){transform:scale(.7)}.radar i:nth-child(3){transform:scale(.45)}}
+#login h1{margin:0 0 6px;font-size:30px;font-weight:700;letter-spacing:-.5px}
+#login p{margin:0 0 26px;color:var(--muted);text-align:center;max-width:290px}
+#pw{width:100%;max-width:340px;padding:16px 18px;border-radius:16px;border:1.5px solid var(--line);
+  background:var(--panel);font-size:22px;text-align:center;letter-spacing:3px;outline:none;text-transform:uppercase}
+#pw:focus{border-color:var(--acc)}
+#pw::placeholder{letter-spacing:2px;color:#4b6578}
+.btn-main{width:100%;max-width:340px;margin-top:14px;padding:16px;border-radius:16px;font-weight:700;
+  background:var(--acc);color:#04202b}
+.btn-main:active{transform:scale(.98)}
+#err{min-height:22px;margin-top:12px;color:var(--danger);font-size:14px}
+
+/* ── приложение ── */
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--top)}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px}
+header .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+header .dot.off{background:var(--danger);box-shadow:0 0 10px var(--danger)}
+header h2{margin:0;font-size:17px;font-weight:600;flex:1}
+header button{background:var(--panel);padding:8px 14px;border-radius:12px;color:var(--muted);font-size:14px}
+main{flex:1;min-height:0;position:relative}
+.tab{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 16px;display:none}
+.tab.on{display:block}
+nav{display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + var(--bot))}
+nav button{flex:1;background:none;padding:8px 0 6px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;border-radius:12px}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--acc);background:var(--panel2)}
+
+/* экран */
+.screenbox{position:relative;background:#000;border-radius:18px;overflow:hidden;border:1px solid var(--line);touch-action:manipulation}
+#scr{display:block;width:100%;height:auto;min-height:180px;user-select:none;-webkit-user-drag:none}
+.bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{padding:10px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:14px}
+.chip.on{background:var(--acc);color:#04202b;border-color:var(--acc);font-weight:600}
+.hint{color:var(--muted);font-size:13px;margin:10px 2px}
+
+/* тачпад */
+#pad{height:46vh;min-height:220px;border-radius:22px;background:
+  radial-gradient(circle at 50% 50%,var(--panel2),var(--panel));border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--muted);touch-action:none;user-select:none}
+.row{display:flex;gap:10px;margin-top:12px}
+.key{flex:1;padding:16px 8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-weight:600;text-align:center}
+.key:active{background:var(--panel2);border-color:var(--acc)}
+.key.sm{padding:13px 4px;font-size:14px}
+
+/* общее */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
+.card h3{margin:0 0 10px;font-size:16px}
+.field{width:100%;padding:14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);outline:none;margin-bottom:10px}
+.field:focus{border-color:var(--acc)}
+.stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.stat:last-child{border:0}.stat span:first-child{color:var(--muted)}
+.bar2{height:8px;border-radius:6px;background:var(--bg);overflow:hidden;margin:4px 0 8px}
+.bar2 i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+.danger{background:#3a1a24;border-color:#5a2a38;color:#ffb3bf}
+.danger:active{background:#4a2230;border-color:var(--danger)}
+.mac{display:block;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:10px;background:var(--bg);border:1px solid var(--line);color:var(--muted);font-size:14px}
+textarea.field{min-height:90px;resize:vertical}
+nav button{font-size:11px}nav button svg{width:22px;height:22px}
+.item{display:flex;align-items:center;gap:10px;width:100%;padding:12px 4px;background:none;border-bottom:1px solid var(--line);text-align:left;border-radius:0}
+.item>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .sz{color:var(--muted);font-size:13px;flex:none}
+.item .x{background:#3a1a24;color:#ffb3bf;border-radius:10px;padding:6px 11px;flex:none}
+.fsbar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.fsbar .path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:14px}
+.fsbar button{background:var(--panel);border:1px solid var(--line);padding:9px 14px;border-radius:12px;flex:none}
+#toast{position:fixed;left:50%;bottom:calc(86px + var(--bot));transform:translateX(-50%) translateY(20px);
+  background:var(--panel2);border:1px solid var(--acc);padding:11px 18px;border-radius:14px;opacity:0;pointer-events:none;
+  transition:.25s;max-width:86vw;text-align:center;z-index:9}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <div class="radar"><i></i><i></i><i></i><b></b></div>
+  <h1>PCRemote</h1>
+  <p>Введи пароль, который сервер показал при первом запуске на компьютере</p>
+  <input id="pw" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+  <button class="btn-main" id="go">Подключиться</button>
+  <div id="err"></div>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <span class="dot" id="dot"></span>
+    <h2 id="host">Компьютер</h2>
+    <button id="out">Выйти</button>
+  </header>
+  <main>
+    <div class="tab on" id="t-screen">
+      <div class="screenbox"><img id="scr" alt="Экран компьютера"></div>
+      <div class="bar">
+        <button class="chip on" id="live">Онлайн</button>
+        <button class="chip" id="q-low">Быстро</button>
+        <button class="chip on" id="q-mid">Баланс</button>
+        <button class="chip" id="q-hi">Чётко</button>
+        <button class="chip" id="mon">Монитор 1</button>
+      </div>
+      <p class="hint">Тап по картинке — клик мышью. Долгое нажатие — правая кнопка.</p>
+    </div>
+
+    <div class="tab" id="t-pad">
+      <div id="pad">Двигай пальцем · тап = клик · два пальца = прокрутка</div>
+      <div class="row"><button class="key" data-c="left">Левая</button><button class="key" data-c="middle">Колесо</button><button class="key" data-c="right">Правая</button></div>
+      <div class="row"><button class="key" data-c="double">Двойной клик</button></div>
+    </div>
+
+    <div class="tab" id="t-keys">
+      <div class="card">
+        <h3>Ввод текста</h3>
+        <input class="field" id="txt" placeholder="Напиши и отправь на ПК" autocomplete="off">
+        <div class="row" style="margin-top:0"><button class="key" id="sendtxt">Отправить</button><button class="key" data-k="enter">Enter</button></div>
+      </div>
+      <div class="card">
+        <h3>Буфер обмена</h3>
+        <textarea class="field" id="clip" placeholder="Текст из буфера ПК или то, что отправишь на ПК"></textarea>
+        <div class="row" style="margin-top:0"><button class="key" id="clip-get">Взять с ПК</button><button class="key" id="clip-set">Отправить на ПК</button></div>
+      </div>
+      <div class="card">
+        <h3>Медиа</h3>
+        <div class="row" style="margin-top:0"><button class="key" data-k="prev">⏮</button><button class="key" data-k="playpause">⏯</button><button class="key" data-k="next">⏭</button></div>
+        <div class="row"><button class="key" data-k="voldown">Тише</button><button class="key" data-k="mute">Mute</button><button class="key" data-k="volup">Громче</button></div>
+      </div>
+      <div class="card">
+        <h3>Клавиши</h3>
+        <div class="row" style="margin-top:0"><button class="key sm" data-k="esc">Esc</button><button class="key sm" data-k="tab">Tab</button><button class="key sm" data-k="alttab">Alt+Tab</button><button class="key sm" data-k="win">Win</button></div>
+        <div class="row"><button class="key sm" data-k="backspace">⌫</button><button class="key sm" data-k="delete">Del</button><button class="key sm" data-k="space">Пробел</button><button class="key sm" data-k="f11">F11</button></div>
+        <div class="row"><button class="key sm" data-k="left">←</button><button class="key sm" data-k="up">↑</button><button class="key sm" data-k="down">↓</button><button class="key sm" data-k="right">→</button></div>
+      </div>
+    </div>
+
+    <div class="tab" id="t-sys">
+      <div class="card" id="sysinfo">
+        <h3>Состояние</h3>
+        <div class="stat"><span>Процессор</span><span id="s-cpu">—</span></div>
+        <div class="bar2"><i id="b-cpu"></i></div>
+        <div class="stat"><span>Память</span><span id="s-ram">—</span></div>
+        <div class="bar2"><i id="b-ram"></i></div>
+        <div class="stat"><span>Работает</span><span id="s-up">—</span></div>
+        <div class="stat"><span>Система</span><span id="s-os">—</span></div>
+      </div>
+      <div class="card">
+        <h3>Процессы</h3>
+        <input class="field" id="pq" placeholder="Поиск по имени, например chrome" autocomplete="off">
+        <div class="row" style="margin:0 0 4px"><button class="key sm" id="prefresh">Обновить список</button></div>
+        <div id="plist"></div>
+      </div>
+      <div class="card" id="powercard">
+        <h3>Питание</h3>
+        <div class="row" style="margin-top:0"><button class="key" data-p="lock">Заблокировать</button><button class="key" data-p="sleep">Сон</button></div>
+        <div class="row"><button class="key danger" data-p="restart">Перезагрузить</button><button class="key danger" data-p="shutdown">Выключить</button></div>
+        <div class="row"><button class="key" data-p="cancel">Отменить выключение</button></div>
+      </div>
+    </div>
+
+    <div class="tab" id="t-files">
+      <div class="fsbar"><button id="fs-up">↑ Выше</button><div class="path" id="fs-path">Диски</div><button id="fs-upload">Загрузить</button></div>
+      <input type="file" id="fs-file" multiple class="hidden">
+      <div id="fs-list"></div>
+      <p class="hint">Тап по папке — открыть, тап по файлу — скачать на телефон. «Загрузить» кладёт файл в открытую папку.</p>
+    </div>
+
+    <div class="tab" id="t-wol">
+      <div class="card">
+        <h3>Включить компьютер</h3>
+        <input class="field" id="mac" placeholder="MAC-адрес: AA:BB:CC:DD:EE:FF" autocomplete="off" autocapitalize="characters">
+        <input class="field" id="bc" placeholder="Broadcast (необязательно): 192.168.1.255" autocomplete="off">
+        <button class="btn-main" style="max-width:none;margin:0" id="wake">Разбудить</button>
+        <p class="hint">Пока ПК выключен, его сервер не работает. Открой это приложение по адресу устройства-будильника (Raspberry Pi или другой вечно включённый компьютер с <b>--relay</b>).</p>
+      </div>
+      <div class="card" id="macs">
+        <h3>MAC-адреса этого устройства</h3>
+        <div id="maclist" class="hint">Загрузка…</div>
+      </div>
+    </div>
+  </main>
+  <nav id="nav">
+    <button data-t="screen" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Экран</button>
+    <button data-t="pad"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="4"/><path d="M12 3v7M4 10h16"/></svg>Мышь</button>
+    <button data-t="keys"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Ввод</button>
+    <button data-t="files"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Файлы</button>
+    <button data-t="sys"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Система</button>
+    <button data-t="wol"><svg viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0M6 12.5a9.5 9.5 0 0 1 12 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg>Включить</button>
+  </nav>
+</section>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let token = localStorage.getItem('pcr_token') || '';
+let relay = false, live = true, busy = false, mon = 0, monCount = 1, qual = {w:1280,q:50};
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+
+async function api(path, opts={}){
+  const r = await fetch(path,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}});
+  if(r.status===401){ logout(); throw new Error('auth') }
+  return r;
+}
+const post = (p,b) => api(p,{method:'POST',body:JSON.stringify(b)});
+
+// ── вход ──
+async function login(){
+  $('#err').textContent='';
+  try{
+    const r = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('#pw').value})});
+    if(!r.ok){ $('#err').textContent = await r.text(); return }
+    token = (await r.json()).token; localStorage.setItem('pcr_token',token); start();
+  }catch(e){ $('#err').textContent='Нет связи с компьютером. Проверь, что Tailscale включён.' }
+}
+function logout(){ token=''; localStorage.removeItem('pcr_token'); live=false; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#pw').value='' }
+$('#go').onclick = login;
+$('#pw').addEventListener('keydown',e=>{ if(e.key==='Enter') login() });
+$('#out').onclick = logout;
+
+// ── старт ──
+async function start(){
+  try{
+    const r = await api('/api/info'); const d = await r.json();
+    relay = d.relay; monCount = Math.max(1,d.monitors);
+    $('#host').textContent = d.host || 'Компьютер';
+    $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+    $('#maclist').innerHTML = d.macs.map(m=>`<button class="mac" data-mac="${m.mac}">${m.mac} · ${m.name}</button>`).join('') || 'Не найдено';
+    $$('.mac').forEach(b=>b.onclick=()=>{$('#mac').value=b.dataset.mac;toast('MAC подставлен')});
+    if(relay){ $$('nav button').forEach(b=>{ if(b.dataset.t!=='wol') b.classList.add('hidden') }); showTab('wol'); $('#sysinfo').classList.add('hidden'); }
+    else { showTab('screen'); frame(); setInterval(refreshInfo,3000); refreshInfo() }
+    $('#mac').value = localStorage.getItem('pcr_mac')||''; $('#bc').value = localStorage.getItem('pcr_bc')||'';
+  }catch(e){ if(e.message!=='auth') $('#err').textContent='Нет связи с компьютером' }
+}
+
+function showTab(t){
+  $$('.tab').forEach(e=>e.classList.toggle('on',e.id==='t-'+t));
+  $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(t==='screen' && !busy) frame();
+  if(t==='files' && !fsLoaded) fsGo('');
+  if(t==='sys') loadProcs();
+}
+$$('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+
+// ── экран ──
+const img = $('#scr');
+img.onload = () => URL.revokeObjectURL(img.src);
+async function frame(){
+  if(!live || relay || !token || !$('#t-screen').classList.contains('on')){ busy=false; return }
+  busy = true;
+  try{
+    const r = await api(`/api/screen?w=${qual.w}&q=${qual.q}&m=${mon}`);
+    if(r.ok){ img.src = URL.createObjectURL(await r.blob()); $('#dot').classList.remove('off') }
+  }catch(e){ $('#dot').classList.add('off') }
+  setTimeout(frame, 120);
+}
+$('#live').onclick = e => { live=!live; e.target.classList.toggle('on',live); e.target.textContent = live?'Онлайн':'Пауза'; if(live) frame() };
+[['q-low',640,35],['q-mid',1280,50],['q-hi',1920,75]].forEach(([id,w,q])=>$('#'+id).onclick=()=>{
+  qual={w,q}; ['q-low','q-mid','q-hi'].forEach(x=>$('#'+x).classList.toggle('on',x===id)) });
+$('#mon').onclick = e => { mon=(mon+1)%monCount; e.target.textContent='Монитор '+(mon+1) };
+
+// тап/долгое нажатие на картинке
+let lp, lpFired = false;
+img.addEventListener('pointerdown',e=>{ lpFired=false; lp=setTimeout(()=>{lpFired=true; tapAt(e,'right')},550) });
+img.addEventListener('pointerup',e=>{ clearTimeout(lp); if(!lpFired) tapAt(e,'left') });
+img.addEventListener('pointermove',()=>{});
+img.addEventListener('contextmenu',e=>e.preventDefault());
+async function tapAt(e,b){
+  const r = img.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+  await post('/api/input',{t:'move',x,y,m:mon}); await post('/api/input',{t:'click',b});
+}
+
+// ── тачпад ──
+const pad = $('#pad'); let last=null, moved=0, fingers=0, acc={x:0,y:0}, sending=false, t0=0;
+pad.addEventListener('touchstart',e=>{ e.preventDefault(); fingers=e.touches.length; last=pt(e); moved=0; t0=Date.now() },{passive:false});
+pad.addEventListener('touchmove',e=>{
+  e.preventDefault(); const p=pt(e); if(!last){last=p;return}
+  const dx=p.x-last.x, dy=p.y-last.y; last=p; moved+=Math.abs(dx)+Math.abs(dy);
+  if(e.touches.length>=2){ acc.y+=dy; if(Math.abs(acc.y)>14){ post('/api/input',{t:'scroll',d:acc.y>0?-1:1}); acc.y=0 } }
+  else { acc.x+=dx*1.6; acc.y+=dy*1.6; flush() }
+},{passive:false});
+pad.addEventListener('touchend',e=>{ e.preventDefault(); if(moved<8 && Date.now()-t0<250){ post('/api/input',{t:'click',b:fingers>=2?'right':'left'}) } if(!e.touches.length) last=null },{passive:false});
+function pt(e){ const t=e.touches[0]; return {x:t.clientX,y:t.clientY} }
+async function flush(){
+  if(sending) return; const dx=Math.round(acc.x), dy=Math.round(acc.y); if(!dx&&!dy) return;
+  acc.x-=dx; acc.y-=dy; sending=true;
+  try{ await post('/api/input',{t:'rel',dx,dy}) }catch(e){} sending=false;
+}
+$$('[data-c]').forEach(b=>b.onclick=()=>post('/api/input',{t:'click',b:b.dataset.c}));
+
+// ── клавиши ──
+$$('[data-k]').forEach(b=>b.onclick=()=>post('/api/input',{t:'key',k:b.dataset.k}));
+$('#sendtxt').onclick = async()=>{ const s=$('#txt').value; if(!s) return; await post('/api/input',{t:'text',s}); $('#txt').value=''; toast('Отправлено') };
+
+// ── система ──
+const fmt = s => { const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60); return (d?d+' д ':'')+h+' ч '+m+' мин' };
+async function refreshInfo(){
+  if(!$('#t-sys').classList.contains('on')) return;
+  try{ const d=await (await api('/api/info')).json();
+    $('#s-cpu').textContent=d.cpu.toFixed(0)+'%'; $('#b-cpu').style.width=d.cpu+'%';
+    const p=d.ram_used/d.ram_total*100; $('#s-ram').textContent=(d.ram_used/2**30).toFixed(1)+' / '+(d.ram_total/2**30).toFixed(1)+' ГБ'; $('#b-ram').style.width=p+'%';
+    $('#s-up').textContent=fmt(d.uptime); $('#s-os').textContent=d.os;
+  }catch(e){}
+}
+const names={lock:'Заблокировать компьютер?',sleep:'Отправить компьютер в сон?',restart:'Перезагрузить компьютер?',shutdown:'Выключить компьютер?'};
+$$('[data-p]').forEach(b=>b.onclick=async()=>{
+  const a=b.dataset.p; if(names[a] && !confirm(names[a])) return;
+  const r=await post('/api/power',{a}); toast(r.ok?'Готово':'Не получилось');
+});
+
+// ── Wake-on-LAN ──
+$('#wake').onclick = async()=>{
+  const mac=$('#mac').value, broadcast=$('#bc').value;
+  localStorage.setItem('pcr_mac',mac); localStorage.setItem('pcr_bc',broadcast);
+  const r=await post('/api/wol',{mac,broadcast}); toast(r.ok?'Сигнал отправлен. ПК включится через 10–30 секунд':await r.text());
+};
+
+// ── буфер обмена ──
+$('#clip-get').onclick=async()=>{ const d=await (await api('/api/clipboard')).json(); $('#clip').value=d.text; toast(d.text?'Получено с ПК':'Буфер ПК пуст') };
+$('#clip-set').onclick=async()=>{ const r=await post('/api/clipboard',{text:$('#clip').value}); toast(r.ok?'Скопировано на ПК':'Не получилось') };
+
+// ── процессы ──
+async function loadProcs(){
+  if(!$('#t-sys').classList.contains('on')) return;
+  try{
+    const d=await (await api('/api/procs?q='+encodeURIComponent($('#pq').value))).json();
+    const box=$('#plist'); box.textContent='';
+    d.forEach(p=>{
+      const row=document.createElement('div'); row.className='item';
+      const n=document.createElement('span'); n.textContent=p.name;
+      const m=document.createElement('span'); m.className='sz'; m.textContent=(p.mem/1048576).toFixed(0)+' МБ';
+      const k=document.createElement('button'); k.className='x'; k.textContent='Закрыть';
+      k.onclick=async()=>{ if(!confirm('Закрыть '+p.name+' (PID '+p.pid+')?')) return;
+        const r=await post('/api/kill',{pid:p.pid}); toast(r.ok?'Закрыто':'Не получилось'); loadProcs() };
+      row.append(n,m,k); box.append(row);
+    });
+  }catch(e){}
+}
+$('#prefresh').onclick=loadProcs;
+let pt2; $('#pq').oninput=()=>{ clearTimeout(pt2); pt2=setTimeout(loadProcs,350) };
+
+// ── файлы ──
+let fsPath='', fsParent='', fsLoaded=false;
+const fmtSize=n=>n<1024?n+' Б':n<1048576?(n/1024).toFixed(0)+' КБ':n<1073741824?(n/1048576).toFixed(1)+' МБ':(n/1073741824).toFixed(2)+' ГБ';
+async function fsGo(p){
+  try{
+    const r=await api('/api/fs?path='+encodeURIComponent(p));
+    if(!r.ok){ toast(await r.text()); return }
+    const d=await r.json(); fsPath=d.path; fsParent=d.parent||''; fsLoaded=true;
+    $('#fs-path').textContent=d.path||'Диски';
+    $('#fs-up').classList.toggle('hidden',!d.path);
+    const box=$('#fs-list'); box.textContent='';
+    d.entries.forEach(e=>{
+      const b=document.createElement('button'); b.className='item';
+      const n=document.createElement('span'); n.textContent=(e.dir?'📁 ':'📄 ')+e.name;
+      const s=document.createElement('span'); s.className='sz'; s.textContent=e.dir?'':fmtSize(e.size);
+      b.append(n,s);
+      b.onclick=()=>{ if(e.dir) fsGo(e.path); else { location.href='/api/download?path='+encodeURIComponent(e.path)+'&t='+token; toast('Скачивание началось') } };
+      box.append(b);
+    });
+  }catch(e){}
+}
+$('#fs-up').onclick=()=>fsGo(fsParent);
+$('#fs-upload').onclick=()=>{ if(!fsPath){ toast('Сначала открой папку'); return } $('#fs-file').click() };
+$('#fs-file').onchange=async e=>{
+  for(const f of e.target.files){
+    toast('Загружаю '+f.name+'…');
+    try{
+      const r=await fetch('/api/upload?path='+encodeURIComponent(fsPath)+'&name='+encodeURIComponent(f.name),
+        {method:'POST',headers:{'Authorization':'Bearer '+token},body:f});
+      toast(r.ok?'Загружено: '+f.name:await r.text());
+    }catch(err){ toast('Обрыв связи при загрузке') }
+  }
+  e.target.value=''; fsGo(fsPath);
+};
+
+if(token) start();
+</script>
+</body>
+</html>
