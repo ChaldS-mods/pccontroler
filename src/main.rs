@@ -223,13 +223,13 @@ async fn screen(Query(q): Query<ScreenQ>) -> Response {
         let (iw, ih) = (img.width(), img.height());
         let rgb = if iw > max_w {
             let h = ((ih as u64 * max_w as u64) / iw as u64).max(1) as u32;
-            let small = image::imageops::resize(&img, max_w, h, image::imageops::FilterType::Triangle);
-            image::DynamicImage::ImageRgba8(small).to_rgb8()
+            let small = xcap::image::imageops::resize(&img, max_w, h, xcap::image::imageops::FilterType::Triangle);
+            xcap::image::DynamicImage::ImageRgba8(small).to_rgb8()
         } else {
-            image::DynamicImage::ImageRgba8(img).to_rgb8()
+            xcap::image::DynamicImage::ImageRgba8(img).to_rgb8()
         };
         let mut buf = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, q.q.unwrap_or(50).clamp(10, 95))
+        xcap::image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, q.q.unwrap_or(50).clamp(10, 95))
             .encode_image(&rgb)
             .map_err(|e| e.to_string())?;
         Ok(buf)
